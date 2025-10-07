@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giỏ Hàng - Hoang Son</title>
+    <link rel="stylesheet" href="bai.css">
+</head>
+<body>
+    <header>
+        <div class="banner-container">
+            <div class="logo">
+                <a href="bai.html" style="text-decoration: none; color: inherit;">
+                    <h1>🥮 Hoang Son</h1>
+                    <p>Quay lại Trang Chủ</p>
+                </a>
+            </div>
+            <a href="dat-hang.html" class="cart-icon" style="right: 30px; top: 30px;">
+                🛒 Giỏ Hàng (<span id="cart-count">0</span>)
+            </a>
+            <div class="slogan" style="position: static; transform: none; padding-top: 100px;">
+                <h2>Giỏ Hàng Của Bạn</h2>
+                <p>Kiểm tra và xác nhận đơn hàng trước khi thanh toán</p>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="checkout-container">
+            <h2>🛒 Các Sản Phẩm Đã Chọn</h2>
+            
+            <div class="cart-items-list">
+                <p id="empty-cart-message" style="text-align: center; padding: 30px; font-style: italic; color: #636e72; display: none;">Giỏ hàng của bạn đang trống. Hãy quay lại trang chủ để chọn bánh!</p>
+            </div>
+
+            <section class="cart-summary" style="border-right: none;">
+                <h2>Tổng Tiền Giỏ Hàng</h2>
+                <div class="cart-total">
+                    <p>Tạm tính:</p>
+                    <p id="sub-total">0đ</p>
+                </div>
+                <div class="cart-total">
+                    <p>Phí vận chuyển:</p>
+                    <p id="shipping-fee">0đ</p> 
+                </div>
+                 <div class="cart-total final-total">
+                    <p>Thành tiền:</p>
+                    <p class="total-amount" id="grand-total">0đ</p>
+                </div>
+            </section>
+
+            <a href="thanh-toan.html" class="btn-proceed-checkout" id="checkout-btn">
+                TIẾN HÀNH THANH TOÁN ĐƠN HÀNG
+            </a>
+        </div>
+    </main>
+
+    <footer>
+        <div class="copyright">
+            <p>© 2025 Bánh Trung Thu Hoang Son. All rights reserved.</p>
+        </div>
+    </footer>
+    
+    <div id="toast-container"></div>
+    <script>
+        const SHIPPING_FEE = 30000; 
+
+        // --- HÀM HỖ TRỢ (Copy từ bai.html) ---
+        function showToast(title, message, type) {
+            const toastContainer = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            let icon = type === 'success' ? '✅' : '❌';
+            toast.innerHTML = `<div class="toast-content"><strong>${icon} ${title}</strong><p>${message}</p></div>`;
+            toastContainer.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('hide');
+                toast.addEventListener('transitionend', () => { toast.remove(); });
+            }, 3000);
+        }
+        
+        function getCart() {
+            return JSON.parse(localStorage.getItem('moonCakeCart')) || [];
+        }
+
+        function saveCart(cart) {
+            localStorage.setItem('moonCakeCart', JSON.stringify(cart));
+            renderCart();
+            updateCartCount();
+        }
+        
+        function formatCurrency(amount) {
+            return amount.toLocaleString('vi-VN') + 'đ';
+        }
+
+        function updateCartCount() {
+            const cart = getCart();
+            const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cart-count').textContent = totalItems;
+        }
+
+        // --- LOGIC XỬ LÝ THAY ĐỔI TRONG GIỎ HÀNG ---
+        function handleQuantityChange(id, quantity) {
+            let cart = getCart();
+            const item = cart.find(i => i.id === id);
+            if (item) {
+                item.quantity = parseInt(quantity);
+                if (item.quantity <= 0) {
+                    item.quantity = 1; 
+                }
+            }
+            saveCart(cart);
+        }
+
+        function removeItem(id) {
+            let cart = getCart();
+            const item = cart.find(i => i.id === id);
+            cart = cart.filter(item => item.id !== id);
+            saveCart(cart);
+            showToast('Đã Xóa', `Đã xóa "${item.name}" khỏi giỏ hàng.`, 'success');
+        }
+
+        // --- HIỂN THỊ GIỎ HÀNG ---
+        function renderCart() {
+            const cart = getCart();
+            const cartList = document.querySelector('.cart-items-list');
+            cartList.innerHTML = ''; 
+
+            let subTotal = 0;
+            const emptyMessage = document.getElementById('empty-cart-message');
+            const checkoutBtn = document.getElementById('checkout-btn');
+
+            if (cart.length === 0) {
+                emptyMessage.style.display = 'block';
+                document.getElementById('sub-total').textContent = '0đ';
+                document.getElementById('shipping-fee').textContent = '0đ';
+                document.getElementById('grand-total').textContent = '0đ';
+                checkoutBtn.style.display = 'none';
+                return;
+            }
+
+            emptyMessage.style.display = 'none';
+            checkoutBtn.style.display = 'block';
+
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                subTotal += itemTotal;
+
+                const itemHTML = `
+                    <div class="cart-item-full" data-id="${item.id}" data-name="${item.name}">
+                        <img src="${item.img}" alt="${item.name}" class="item-image">
+                        <div class="item-details">
+                            <p class="item-name">${item.name}</p>
+                            <small>Giá: ${formatCurrency(item.price)}</small>
+                        </div>
+                        <div class="item-actions">
+                            <div class="item-quantity">
+                                SL: <input type="number" value="${item.quantity}" min="1" data-id="${item.id}" class="quantity-input">
+                            </div>
+                            <p class="item-price">${formatCurrency(itemTotal)}</p> 
+                            <button class="btn-remove" data-id="${item.id}">Xóa</button>
+                        </div>
+                    </div>
+                `;
+                cartList.innerHTML += itemHTML;
+            });
+
+            // Tính toán tổng tiền
+            const grandTotal = subTotal + SHIPPING_FEE;
+
+            document.getElementById('sub-total').textContent = formatCurrency(subTotal);
+            document.getElementById('shipping-fee').textContent = formatCurrency(SHIPPING_FEE);
+            document.getElementById('grand-total').textContent = formatCurrency(grandTotal);
+
+            // Gán lại sự kiện sau khi render
+            document.querySelectorAll('.btn-remove').forEach(btn => {
+                btn.addEventListener('click', (e) => removeItem(e.target.dataset.id));
+            });
+
+            document.querySelectorAll('.quantity-input').forEach(input => {
+                input.addEventListener('change', (e) => handleQuantityChange(e.target.dataset.id, e.target.value));
+            });
+        }
+
+        // --- CHẠY KHI TẢI TRANG ---
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCart();
+            updateCartCount();
+        });
+    </script>
+</body>
+</html>
